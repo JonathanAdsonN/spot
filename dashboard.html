@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SPOT - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="css/style.css" rel="stylesheet" />
+  </head>
+  <body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-dark bg-success px-3">
+      <span class="navbar-brand">🌱 SPOT</span>
+      <div class="d-flex align-items-center gap-3">
+        <span class="text-white" id="namaUser"></span>
+        <button class="btn btn-outline-light btn-sm" id="btnLogout">Keluar</button>
+      </div>
+    </nav>
+
+    <!-- Sidebar + Konten -->
+    <div class="d-flex">
+      <!-- Sidebar -->
+      <div class="bg-light border-end" style="width: 200px; min-height: calc(100vh - 56px)">
+        <ul class="nav flex-column p-3">
+          <li class="nav-item">
+            <a class="nav-link active text-success" href="dashboard.html"> <i class="bi bi-speedometer2"></i> Dashboard </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link text-dark" href="laporan.html"> <i class="bi bi-bar-chart"></i> Laporan </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link text-dark" href="notifikasi.html"> <i class="bi bi-bell"></i> Notifikasi </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link text-dark" href="pengaturan.html"> <i class="bi bi-gear"></i> Pengaturan </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link text-dark" href="profil.html"> <i class="bi bi-person"></i> Profil </a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Konten Utama -->
+      <div class="flex-grow-1 p-4">
+        <h4 class="mb-4">Dashboard</h4>
+
+        <!-- Loading -->
+        <div id="loading" class="text-center py-5">
+          <div class="spinner-border text-success"></div>
+          <p class="mt-2 text-muted">Memuat data...</p>
+        </div>
+
+        <!-- Konten (tersembunyi dulu) -->
+        <div id="konten" class="d-none">
+          <!-- Kartu statistik -->
+          <div class="row g-3 mb-4" id="kartuStats"></div>
+
+          <!-- Status & Kontrol Pompa -->
+          <div class="card mb-4">
+            <div class="card-header bg-white">
+              <strong>Kontrol Pompa</strong>
+            </div>
+            <div class="card-body d-flex align-items-center gap-3">
+              <span id="statusPompa" class="badge fs-6">-</span>
+              <button id="btnNyala" class="btn btn-success btn-sm"><i class="bi bi-play-fill"></i> Nyalakan</button>
+              <button id="btnMati" class="btn btn-danger btn-sm"><i class="bi bi-stop-fill"></i> Matikan</button>
+              <span class="text-muted small" id="pesanPompa"></span>
+            </div>
+          </div>
+
+          <!-- Tabel data perangkat -->
+          <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between">
+              <strong>Data Sensor Terkini</strong>
+              <span class="text-muted small">Auto-refresh setiap 10 detik</span>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-hover">
+                  <thead>
+                    <tr>
+                      <th>Perangkat</th>
+                      <th>Lokasi</th>
+                      <th>Tanaman</th>
+                      <th>Suhu</th>
+                      <th>VWM</th>
+                      <th>Koneksi</th>
+                      <th>Pompa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelSensor"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+      requireAuth();
+
+      const ID_PERANGKAT = 3;
+
+      // Tampilkan nama user
+      const user = Auth.getUser();
+      if (user) document.getElementById("namaUser").textContent = user.name;
+
+      // Logout
+      document.getElementById("btnLogout").addEventListener("click", () => Auth.logout());
+
+      // Load data dashboard
+      async function loadDashboard() {
+        const result = await Dashboard.ringkasan();
+        if (!result || !result.ok) return;
+
+        const data = result.data;
+
+        document.getElementById("loading").classList.add("d-none");
+        document.getElementById("konten").classList.remove("d-none");
+
+        // Kartu statistik
+        const statsResult = await Dashboard.statistik(ID_PERANGKAT);
+        if (statsResult && statsResult.ok) {
+          const s = statsResult.data;
+          document.getElementById("kartuStats").innerHTML = `
+                    <div class="col-md-4">
+                        <div class="card border-0 bg-success bg-opacity-10">
+                            <div class="card-body">
+                                <div class="text-muted small">Rata-rata Suhu Hari Ini</div>
+                                <div class="fs-4 fw-bold text-success">${s.rata_suhu_hari_ini ?? "-"}°C</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 bg-info bg-opacity-10">
+                            <div class="card-body">
+                                <div class="text-muted small">Rata-rata VWM Hari Ini</div>
+                                <div class="fs-4 fw-bold text-info">${s.rata_vwm_hari_ini ?? "-"}%</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 bg-warning bg-opacity-10">
+                            <div class="card-body">
+                                <div class="text-muted small">Total Penyiraman Hari Ini</div>
+                                <div class="fs-4 fw-bold text-warning">${s.total_siram_hari_ini ?? 0}x</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+        }
+
+        // Tabel sensor
+        let rows = "";
+        data.forEach((item) => {
+          const sensor = item.sensor_terbaru;
+          const p = item.perangkat;
+          rows += `
+                    <tr>
+                        <td>${p.jenis_perangkat}</td>
+                        <td>${p.lokasi?.nama_lokasi ?? "-"}</td>
+                        <td>${p.tanaman?.jenis_tanaman ?? "-"}</td>
+                        <td>${sensor ? sensor.nilai_suhu + "°C" : "-"}</td>
+                        <td>${sensor ? sensor.nilai_vwm + "%" : "-"}</td>
+                        <td>
+                            <span class="badge ${p.status_koneksi === "Online" ? "bg-success" : "bg-secondary"}">
+                                ${p.status_koneksi}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge ${item.pompa_menyala ? "bg-danger" : "bg-secondary"}">
+                                ${item.pompa_menyala ? "Menyala" : "Mati"}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+        });
+        document.getElementById("tabelSensor").innerHTML = rows;
+
+        // Status pompa
+        updateStatusPompa();
+      }
+
+      // Update status pompa
+      async function updateStatusPompa() {
+        const result = await Pompa.status(ID_PERANGKAT);
+        if (!result || !result.ok) return;
+
+        const menyala = result.data.status === "menyala";
+        const badge = document.getElementById("statusPompa");
+        badge.textContent = menyala ? "Menyala" : "Mati";
+        badge.className = `badge fs-6 ${menyala ? "bg-danger" : "bg-secondary"}`;
+      }
+
+      // Kontrol pompa
+      document.getElementById("btnNyala").addEventListener("click", async () => {
+        const result = await Pompa.kontrolManual(ID_PERANGKAT, "nyala");
+        if (result?.ok) {
+          document.getElementById("pesanPompa").textContent = result.data.pesan;
+          updateStatusPompa();
+        }
+      });
+
+      document.getElementById("btnMati").addEventListener("click", async () => {
+        const result = await Pompa.kontrolManual(ID_PERANGKAT, "mati");
+        if (result?.ok) {
+          document.getElementById("pesanPompa").textContent = result.data.pesan;
+          updateStatusPompa();
+        }
+      });
+
+      // Load pertama kali
+      loadDashboard();
+
+      // Auto-refresh setiap 10 detik
+      setInterval(loadDashboard, 10000);
+    </script>
+  </body>
+</html>

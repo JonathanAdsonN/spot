@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SPOT - Laporan</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="css/style.css" rel="stylesheet" />
+  </head>
+  <body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-dark bg-success px-3">
+      <span class="navbar-brand">🌱 SPOT</span>
+      <div class="d-flex align-items-center gap-3">
+        <span class="text-white" id="namaUser"></span>
+        <button class="btn btn-outline-light btn-sm" id="btnLogout">Keluar</button>
+      </div>
+    </nav>
+
+    <div class="d-flex">
+      <!-- Sidebar -->
+      <div class="bg-light border-end" style="width: 200px; min-height: calc(100vh - 56px)">
+        <ul class="nav flex-column p-3">
+          <li class="nav-item">
+            <a class="nav-link text-dark" href="dashboard.html"><i class="bi bi-speedometer2"></i> Dashboard</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link active text-success" href="laporan.html"><i class="bi bi-bar-chart"></i> Laporan</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link text-dark" href="notifikasi.html"><i class="bi bi-bell"></i> Notifikasi</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link text-dark" href="pengaturan.html"><i class="bi bi-gear"></i> Pengaturan</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link text-dark" href="profil.html"><i class="bi bi-person"></i> Profil</a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Konten -->
+      <div class="flex-grow-1 p-4">
+        <h4 class="mb-4">Laporan</h4>
+
+        <!-- Tab -->
+        <ul class="nav nav-tabs mb-4">
+          <li class="nav-item">
+            <button class="nav-link active" id="tabSensor" onclick="gantiTab('sensor')">Data Sensor</button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" id="tabPompa" onclick="gantiTab('pompa')">Riwayat Pompa</button>
+          </li>
+        </ul>
+
+        <!-- Filter tanggal -->
+        <div class="card mb-4">
+          <div class="card-body d-flex gap-3 align-items-end flex-wrap">
+            <div>
+              <label class="form-label small">Dari Tanggal</label>
+              <input type="date" id="dari" class="form-control form-control-sm" />
+            </div>
+            <div>
+              <label class="form-label small">Sampai Tanggal</label>
+              <input type="date" id="sampai" class="form-control form-control-sm" />
+            </div>
+            <button class="btn btn-success btn-sm" onclick="loadData()"><i class="bi bi-search"></i> Tampilkan</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="resetFilter()">Reset</button>
+          </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading" class="text-center py-4 d-none">
+          <div class="spinner-border text-success"></div>
+        </div>
+
+        <!-- Tabel Sensor -->
+        <div id="kontenSensor">
+          <div class="card">
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-hover">
+                  <thead>
+                    <tr>
+                      <th>Waktu</th>
+                      <th>Suhu (°C)</th>
+                      <th>VWM (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelSensor"></tbody>
+                </table>
+              </div>
+              <div id="paginasiSensor" class="d-flex justify-content-between align-items-center mt-3"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Pompa -->
+        <div id="kontenPompa" class="d-none">
+          <div class="card">
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-hover">
+                  <thead>
+                    <tr>
+                      <th>Waktu Mulai</th>
+                      <th>Waktu Selesai</th>
+                      <th>Alasan</th>
+                      <th>Jumlah Air</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelPompa"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+      requireAuth();
+
+      const ID_PERANGKAT = 3;
+      let tabAktif = "sensor";
+
+      const user = Auth.getUser();
+      if (user) document.getElementById("namaUser").textContent = user.name;
+      document.getElementById("btnLogout").addEventListener("click", () => Auth.logout());
+
+      function gantiTab(tab) {
+        tabAktif = tab;
+        document.getElementById("tabSensor").classList.toggle("active", tab === "sensor");
+        document.getElementById("tabPompa").classList.toggle("active", tab === "pompa");
+        document.getElementById("kontenSensor").classList.toggle("d-none", tab !== "sensor");
+        document.getElementById("kontenPompa").classList.toggle("d-none", tab !== "pompa");
+        loadData();
+      }
+
+      function resetFilter() {
+        document.getElementById("dari").value = "";
+        document.getElementById("sampai").value = "";
+        loadData();
+      }
+
+      async function loadData() {
+        const dari = document.getElementById("dari").value;
+        const sampai = document.getElementById("sampai").value;
+
+        document.getElementById("loading").classList.remove("d-none");
+
+        if (tabAktif === "sensor") {
+          const result = await Laporan.sensor(ID_PERANGKAT, dari, sampai);
+          document.getElementById("loading").classList.add("d-none");
+          if (!result?.ok) return;
+
+          const rows = result.data.data
+            .map(
+              (item) => `
+                    <tr>
+                        <td>${new Date(item.waktu_pencatatan).toLocaleString("id-ID")}</td>
+                        <td>${item.nilai_suhu ?? "-"}</td>
+                        <td>${item.nilai_vwm ?? "-"}</td>
+                    </tr>
+                `,
+            )
+            .join("");
+          document.getElementById("tabelSensor").innerHTML = rows || '<tr><td colspan="3" class="text-center text-muted">Tidak ada data</td></tr>';
+
+          // Paginasi
+          const d = result.data;
+          document.getElementById("paginasiSensor").innerHTML = `
+                    <span class="text-muted small">Total: ${d.total} data</span>
+                    <span class="text-muted small">Halaman ${d.current_page} dari ${d.last_page}</span>
+                `;
+        } else {
+          const result = await Laporan.pompa(ID_PERANGKAT, dari, sampai);
+          document.getElementById("loading").classList.add("d-none");
+          if (!result?.ok) return;
+
+          const rows = result.data.data
+            .map(
+              (item) => `
+                    <tr>
+                        <td>${new Date(item.waktu_mulai).toLocaleString("id-ID")}</td>
+                        <td>${item.waktu_selesai ? new Date(item.waktu_selesai).toLocaleString("id-ID") : '<span class="badge bg-danger">Masih menyala</span>'}</td>
+                        <td>${item.alasan_aksi}</td>
+                        <td>${item.jumlah_air_liter ? item.jumlah_air_liter + " L" : "-"}</td>
+                    </tr>
+                `,
+            )
+            .join("");
+          document.getElementById("tabelPompa").innerHTML = rows || '<tr><td colspan="4" class="text-center text-muted">Tidak ada data</td></tr>';
+        }
+      }
+
+      loadData();
+    </script>
+  </body>
+</html>
